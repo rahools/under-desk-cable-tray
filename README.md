@@ -1,0 +1,135 @@
+# Parametric Under-Desk Tray
+
+A desk clamp and slide-in tray plate for holding power strips, multi-plugs and
+cable clutter under your desk. Every part is generated from one Python script
+(`tray.py`), so you can set the tray width, tray length, desk thickness and
+printer bed size, and get STL files that fit.
+
+When the tray gets wider, the clamp's support arm grows with it, so the tray
+plate is supported along its full width.
+
+The included defaults are a **6 in (152.4 mm) wide, 225 mm long tray** for a
+desk **up to 1 in (25.4 mm) thick**, sized to fit a **190 x 230 mm** print area.
+
+## What you print
+
+| Part | Qty | File |
+|---|---|---|
+| Clamp | 2 | `clamp_*.stl` |
+| Tray plate | 1 | `base_*.stl` |
+| Screw (knob) | 2 | `Screw.stl` from the [original model](https://www.printables.com/model/511696-computer-cable-tray-modular/files) (the thread is unchanged) |
+
+Both generated parts print flat, as exported, with no supports needed. The
+tray plate slides sideways into the two clamps, and its dovetail lugs lock it
+onto the clamp arms.
+
+## Generating STLs
+
+### 1. Install Python
+
+You need **Python 3.10 – 3.13**. The CAD library does not support newer Python versions yet.
+
+### 2. Set up the project (one time)
+
+With [uv](https://docs.astral.sh/uv/) (recommended):
+
+```bash
+uv venv -p 3.12 .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+```
+
+Or with plain pip:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 3. Generate
+
+```bash
+python tray.py
+```
+
+This writes the clamp and tray plate STLs into `out/`, checks that they fit
+your printer bed, and turns each part so it lies flat on the bed. Each run
+prints the part sizes and whether they fit:
+
+```
+tray 152.4 x 225.0 mm, desk opening 30.4 mm, bed 190x230 -> out/
+  clamp_w152.4_desk25.4.stl: 182.0 x 220.0 x 25.4 mm, 270.5 cm3, fits bed
+  base_w152.4_l225.stl: 152.4 x 225.0 x 15.7 mm, 172.3 cm3, fits bed
+```
+
+### Examples
+
+```bash
+python tray.py --width-in 5                 # 5 in wide tray
+python tray.py --width 140 --length 200     # sizes in mm
+python tray.py --desk 19                    # for a 19 mm (3/4 in) desk
+python tray.py --bed 250x250                # check against your printer's bed
+python tray.py --step                       # also export STEP files for other CAD tools
+python tray.py --original                   # the original model's dimensions
+```
+
+### All options
+
+| Option | Default | What it does |
+|---|---|---|
+| `--width` / `--width-in` | 152.4 mm (6 in) | How far the tray reaches out from the desk edge. The clamp arm grows with it. |
+| `--length` | 225 mm | Tray length along the desk edge (the distance between the two clamps). |
+| `--desk` | 25.4 mm | Your desk thickness. Sets the clamp opening to desk + 5 mm. |
+| `--tray-height` | 124.2 mm | Clear space above the tray, under the clamp's desk jaw. |
+| `--overhang` | 0 | How far the tray sticks out past the arm tip (the original used 24.2 mm). |
+| `--bed` | 190x230 | Usable print area in mm, used for the fit check. |
+| `--no-thread` | off | Plain 16 mm hole instead of a printed thread. |
+| `--step` | off | Also write STEP files. |
+| `--assembly` | off | Also write an assembled preview STL (not for printing). |
+| `--out` | `out/` | Output folder. |
+
+Finer settings (fit clearances, slot pattern, arm taper, thread size) are in
+the `Params` class at the top of `tray.py`.
+
+## Sizing notes
+
+- **Maximum width:** the clamp prints flat, and its long side is the tray width
+  + 30 mm. On a 190 mm wide print area, that caps the tray at about 155 mm.
+  The script warns you if a part won't fit.
+- **Clamp height:** the clamp is about tray height + desk opening + 65 mm tall
+  (220 mm with the defaults). To make it shorter, use a smaller `--desk` or
+  `--tray-height`.
+- **Desk range:** the screw reaches about 15 mm into the desk opening. A clamp
+  made with `--desk D` holds desks from about D − 10 mm up to D mm thick.
+- **Fit tuning:** the clearances match the original model. If your printer
+  makes the dovetails too tight or too loose, change `lug_side_clearance` or
+  `lug_slant_clearance` in `Params`. Print one clamp first to test.
+- **Side rails:** the tray plate keeps the original's dovetail sockets on
+  both long edges. The original model's rails are 234 mm long, so they only
+  fit a tray generated with `--length 233.98`.
+
+## License
+
+[![CC BY-NC-SA 4.0](https://licensebuttons.net/l/by-nc-sa/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+This project (the code and the models it generates) is licensed under
+**[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/)**,
+the same license as the original model it is adapted from. See [`LICENSE`](LICENSE).
+
+- **Attribution:** credit the original model and this project.
+- **NonCommercial:** no commercial use.
+- **ShareAlike:** remixes must use the same license.
+
+**Changes from the original:** the clamp and tray plate were remodelled as
+parametric CAD. Tray width, tray length, desk opening and clear height are
+adjustable, the clamp arm extends to support the full tray width, and the
+slot pattern adapts to the tray length.
+
+## Special thanks
+
+This is a parametric remake of
+**[Computer Cable Tray - Modular](https://www.printables.com/model/511696-computer-cable-tray-modular/files)**
+on Printables. The clamp, tray plate, dovetail lugs and screw thread are all
+measured from that design. All credit for the original design goes to its author.
+Thank you!
