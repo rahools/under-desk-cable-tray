@@ -3,9 +3,6 @@
 __pycache__/
 *.pyc
 
-# Generated parts (run `python tray.py` to create them)
-out/
-
 # Reference meshes from the original model, used only for measuring
 base-models/
 
