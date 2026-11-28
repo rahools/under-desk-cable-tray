@@ -25,6 +25,9 @@ onto the clamp arms.
 
 ## Generating STLs
 
+Ready-made STL and STEP files for the default size are in [`out/`](out/).
+To get a different size, generate your own:
+
 ### 1. Install Python
 
 You need **Python 3.10 – 3.13**. The CAD library does not support newer Python versions yet.
