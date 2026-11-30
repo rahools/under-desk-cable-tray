@@ -19,3 +19,4 @@ web/worker/worker-configuration.d.ts
 
 # Impeccable design-hook cache
 .impeccable/hook.cache.json
+web/worker/wrangler.deploy.jsonc
