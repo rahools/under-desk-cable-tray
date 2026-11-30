@@ -145,21 +145,26 @@ npx wrangler dev          # builds the container image, simulates R2 + Durable O
 - The container runs a single instance and sleeps 2 minutes after its last build.
 - Also set a billing notification in the Cloudflare dashboard.
 
-**Deploy** (needs the Workers Paid plan, and R2 enabled on the account):
+**Deploy** (needs the Workers Paid plan and R2 enabled on the account). The container image is built in CI,
+never on your machine:
 
 ```bash
-cd web/worker
+# 1. Merge to main. The Action publishes ghcr.io/<owner>/under-desk-tray-gen:sha-<12> and :latest.
+# 2. Copy that image into Cloudflare's registry (a pull and a push, no build):
+docker pull --platform linux/amd64 ghcr.io/<owner>/under-desk-tray-gen:latest
+docker tag  ghcr.io/<owner>/under-desk-tray-gen:latest underdesk-tray-traygen:sha-<12>
+npx wrangler containers push underdesk-tray-traygen:sha-<12>     # run from web/worker
+#    (or turn on the optional CI job described above and skip this step)
+# 3. One-time: the cache bucket and its expiry rule
 npx wrangler r2 bucket create underdesk-tray-cache
 npx wrangler r2 bucket lifecycle add underdesk-tray-cache expire-30d --expire-days 30
-npx wrangler deploy
+# 4. Deploy with that image
+cd web/worker && npm ci && npm run deploy -- sha-<12>
 ```
 
-**Container image.** The generator image is built by GitHub Actions
-([`container-image.yml`](.github/workflows/container-image.yml)), not on your laptop. Pushes to `main`
-publish `ghcr.io/<owner>/under-desk-tray-gen:<sha>` and `:latest`; pull requests only check that it builds.
-Cloudflare Containers cannot pull from GHCR, so an optional second job copies the image into Cloudflare's
-registry. To enable it, add the secret `CLOUDFLARE_API_TOKEN` (permission: Containers edit), the variable
-`CLOUDFLARE_ACCOUNT_ID`, and the variable `PUSH_TO_CLOUDFLARE=true`.
+`npm run deploy` (`web/worker/scripts/deploy.mjs`) writes a gitignored `wrangler.deploy.jsonc` that points the
+container at the registry image, so `wrangler.jsonc` can keep using the Dockerfile for `wrangler dev`. The site is
+served at `under-desk-tray.anisolelabs.com` (custom domain in `wrangler.jsonc`).
 
 If you change the geometry in `tray.py`, bump `CAD_VERSION` in `web/worker/src/params.ts` so old cached files are not served.
 
