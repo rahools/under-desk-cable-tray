@@ -2,7 +2,7 @@
 // Bounds mirror web/container/app.py (the container validates again).
 
 /** Bump whenever tray.py's geometry changes so stale cached files are never served. */
-export const CAD_VERSION = "1";
+export const CAD_VERSION = "2";   // 2: rails
 
 export interface Params {
   width: number;
@@ -14,6 +14,13 @@ export interface Params {
   bed_y: number;
   thread: boolean;
   step: boolean;
+  back_rail: boolean;
+  front_rail: boolean;
+  front_rail_height: number;
+  /** null = automatic: up to the screw arm / between the clamps / the full tray length */
+  back_rail_height: number | null;
+  back_rail_length: number | null;
+  front_rail_length: number | null;
 }
 
 type Bound = [min: number, max: number, def: number];
@@ -25,6 +32,12 @@ const NUMERIC: Record<string, Bound> = {
   overhang: [0, 60, 0],
   bed_x: [100, 500, 190],
   bed_y: [100, 500, 230],
+  front_rail_height: [20, 250, 60],
+};
+const OPTIONAL: Record<string, [min: number, max: number]> = {
+  back_rail_height: [20, 300],
+  back_rail_length: [60, 400],
+  front_rail_length: [60, 400],
 };
 
 export type ParseResult = { ok: true; params: Params } | { ok: false; errors: string[] };
@@ -49,17 +62,30 @@ export function parseParams(q: URLSearchParams): ParseResult {
     else if (n < min || n > max) errors.push(`${name} must be between ${min} and ${max}`);
     else out[name] = round2(n);
   }
-  const thread = parseBool(q.get("thread"), true);
-  const step = parseBool(q.get("step"), false);
-  if (thread === null) errors.push("thread must be 0 or 1");
-  if (step === null) errors.push("step must be 0 or 1");
+  const opt: Record<string, number | null> = {};
+  for (const [name, [min, max]] of Object.entries(OPTIONAL)) {
+    const raw = q.get(name);
+    if (raw === null || raw === "") { opt[name] = null; continue; }
+    const n = Number(raw);
+    if (!Number.isFinite(n)) errors.push(`${name} must be a number`);
+    else if (n < min || n > max) errors.push(`${name} must be between ${min} and ${max}`);
+    else opt[name] = round2(n);
+  }
+  const flags: Record<string, boolean | null> = {};
+  for (const [name, def] of [["thread", true], ["step", false], ["back_rail", true], ["front_rail", true]] as const) {
+    flags[name] = parseBool(q.get(name), def);
+    if (flags[name] === null) errors.push(`${name} must be 0 or 1`);
+  }
   if (errors.length) return { ok: false, errors };
-  return { ok: true, params: { ...(out as Omit<Params, "thread" | "step">), thread: thread!, step: step! } };
+  return { ok: true, params: { ...out, ...opt, ...flags } as unknown as Params };
 }
 
 /** Fixed key order -> identical params always give the identical string. */
 export function canonical(p: Params): string {
-  return JSON.stringify([p.width, p.length, p.desk, p.tray_height, p.overhang, p.bed_x, p.bed_y, +p.thread, +p.step]);
+  return JSON.stringify([
+    p.width, p.length, p.desk, p.tray_height, p.overhang, p.bed_x, p.bed_y, +p.thread, +p.step,
+    +p.back_rail, +p.front_rail, p.back_rail_height, p.front_rail_height, p.back_rail_length, p.front_rail_length,
+  ]);
 }
 
 export async function cacheKey(p: Params): Promise<string> {

@@ -79,6 +79,7 @@ h1 em { font-style: normal; color: var(--accent-deep); }
 /* ---------- spec sheet (form) ---------- */
 .spec { border-top: 2px solid var(--ink); padding-top: 14px; display: grid; gap: 18px; }
 .spec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.spec-head.spaced { margin-top: 6px; }
 .units-link { font-size: .8125rem; color: var(--ink-2); white-space: nowrap; }
 .units-link .flag { width: 1.15em; height: auto; vertical-align: -.12em; margin-left: .25em; border-radius: 1.5px; outline: 1px solid var(--rule); }
 .field { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 3px; align-items: center; }
@@ -94,6 +95,9 @@ input[type=number] {
 input[type=number] { width: 6.6rem; text-align: right; }
 .more input[type=number][id^=bed] { width: 4.6rem; }
 input[type=number]:hover { border-color: var(--ink-2); }
+input[type=number]::placeholder { color: var(--ink-2); opacity: 1; }
+input:disabled { opacity: .45; cursor: not-allowed; }
+.check:has(input:disabled) { opacity: .6; }
 input[type=number]:user-invalid { border-color: var(--bad); background: var(--bad-bg); }
 
 .more { border-top: 1px solid var(--rule); padding-top: 12px; }

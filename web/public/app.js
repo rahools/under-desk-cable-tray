@@ -3,8 +3,13 @@
 const DEFAULTS = {
   width: 152.4, length: 225, desk: 25.4, tray_height: 124.2, overhang: 0,
   bed_x: 190, bed_y: 230, thread: true, step: false,
+  back_rail: true, front_rail: true, front_rail_height: 60,
+  back_rail_height: null, back_rail_length: null, front_rail_length: null,   // null = automatic
 };
-const NUMERIC = ["width", "length", "desk", "tray_height", "overhang", "bed_x", "bed_y"];
+const NUMERIC = ["width", "length", "desk", "tray_height", "overhang", "bed_x", "bed_y", "front_rail_height"];
+const OPTIONAL = ["back_rail_height", "back_rail_length", "front_rail_length"];   // blank = automatic
+const LENGTHS = [...NUMERIC, ...OPTIONAL];
+const FLAGS = ["thread", "step", "back_rail", "front_rail"];
 const INCH = 25.4;
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +24,8 @@ const form = $("form");
 const IMPERIAL = /^\/imperial\/?$/.test(location.pathname);
 const MM_BOUNDS = {
   width: [60, 300], length: [80, 400], desk: [10, 80], tray_height: [40, 250], overhang: [0, 60],
-  bed_x: [100, 500], bed_y: [100, 500],
+  bed_x: [100, 500], bed_y: [100, 500], front_rail_height: [20, 250],
+  back_rail_height: [20, 300], back_rail_length: [60, 400], front_rail_length: [60, 400],
 };
 
 // ---------------------------------------------------------------- form <-> params
@@ -30,49 +36,56 @@ const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 // convert a field back once the user edits it. Otherwise 225 mm (8.858 in) would drift to 224.99.
 let filledMm = { ...DEFAULTS };
 const edited = new Set();
-for (const k of NUMERIC) $(k).addEventListener("input", () => edited.add(k));
+for (const k of LENGTHS) $(k).addEventListener("input", () => edited.add(k));
 
 function writeForm(p) {
   filledMm = { ...p };
   edited.clear();
-  for (const k of NUMERIC) $(k).value = IMPERIAL ? round(p[k] / INCH, 3) : p[k];
-  $("thread").checked = p.thread;
-  $("step").checked = p.step;
+  for (const k of LENGTHS) $(k).value = p[k] == null ? "" : IMPERIAL ? round(p[k] / INCH, 3) : p[k];
+  for (const k of FLAGS) $(k).checked = p[k];
+  syncRails();
 }
+
+/** A rail that is switched off has its size fields greyed out. */
+function syncRails() {
+  for (const side of ["back", "front"]) {
+    const on = $(`${side}_rail`).checked;
+    for (const f of ["height", "length"]) $(`${side}_rail_${f}`).disabled = !on;
+  }
+}
+$("back_rail").addEventListener("change", syncRails);
+$("front_rail").addEventListener("change", syncRails);
 
 /** Form -> params in mm (NaN for blanks, which the browser's `required` check catches). */
 function readForm() {
   const p = {};
-  for (const k of NUMERIC) {
+  for (const k of LENGTHS) {
+    if (OPTIONAL.includes(k) && $(k).value.trim() === "") { p[k] = null; continue; }
     if (IMPERIAL && !edited.has(k)) { p[k] = filledMm[k]; continue; }
     const v = parseFloat($(k).value);
     p[k] = IMPERIAL ? v * INCH : v;
   }
-  p.thread = $("thread").checked;
-  p.step = $("step").checked;
+  for (const k of FLAGS) p[k] = $(k).checked;
   return p;
 }
 
 function toQuery(p) {
   const q = new URLSearchParams();
-  for (const k of NUMERIC) q.set(k, String(round(p[k])));
-  q.set("thread", p.thread ? "1" : "0");
-  q.set("step", p.step ? "1" : "0");
+  for (const k of LENGTHS) if (p[k] != null) q.set(k, String(round(p[k])));
+  for (const k of FLAGS) q.set(k, p[k] ? "1" : "0");
   return q;
 }
 
 /** Returns params from the page URL, or null when it has none of ours. */
 function paramsFromUrl() {
   const q = new URLSearchParams(location.search);
-  const known = [...NUMERIC, "thread", "step"];
-  if (!known.some((k) => q.has(k))) return null;
+  if (![...LENGTHS, ...FLAGS].some((k) => q.has(k))) return null;
   const p = { ...DEFAULTS };
-  for (const k of NUMERIC) {
+  for (const k of LENGTHS) {
     const v = parseFloat(q.get(k));
     if (Number.isFinite(v)) p[k] = v;
   }
-  if (q.has("thread")) p.thread = q.get("thread") !== "0";
-  if (q.has("step")) p.step = q.get("step") === "1";
+  for (const k of FLAGS) if (q.has(k)) p[k] = q.get(k) !== "0";
   return p;
 }
 
@@ -179,8 +192,8 @@ form.addEventListener("submit", (e) => {
 
 // ---------------------------------------------------------------- results
 
-const LABEL = { clamp: "Clamp", base: "Tray plate", assembly: "Assembled preview" };
-const COUNT = { clamp: "×2", base: "×1" };
+const LABEL = { clamp: "Clamp", base: "Tray plate", rail_back: "Back rail", rail_front: "Front rail", assembly: "Assembled preview" };
+const COUNT = { clamp: "×2", base: "×1", rail_back: "×1", rail_front: "×1" };
 const fmtSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
 function cell(tag, text) {
@@ -233,6 +246,8 @@ function renderResults(r) {
   results.classList.remove("reveal");
   void results.offsetWidth;   // restart the reveal animation on every new result
   results.classList.add("reveal");
+  // a rail tab only exists when that rail was built
+  document.querySelectorAll("#tabs button").forEach((b) => { b.hidden = !r.files.some((f) => f.kind === b.dataset.kind); });
   $("tabs").hidden = false;
 }
 
@@ -272,7 +287,7 @@ async function initViewer() {
   return viewer;
 }
 
-const COLORS = { assembly: 0xe0845f, clamp: 0xe0845f, base: 0x6f93c8 };
+const COLORS = { assembly: 0xe0845f, clamp: 0xe0845f, base: 0x6f93c8, rail_back: 0xcf9f3e, rail_front: 0xcf9f3e };
 
 async function showModel(report, kind) {
   current = report;
@@ -314,7 +329,7 @@ async function showModel(report, kind) {
 }
 
 $("tabs").addEventListener("keydown", (e) => {
-  const tabs = [...document.querySelectorAll("#tabs button")];
+  const tabs = [...document.querySelectorAll("#tabs button")].filter((b) => !b.hidden);
   const i = tabs.indexOf(document.activeElement);
   const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
   if (i < 0 || next === undefined) return;

@@ -51,6 +51,13 @@ class GenerateRequest(BaseModel):
     bed_y: float = Field(tray.Params.bed_y, ge=100, le=500)
     thread: bool = True
     step: bool = False
+    # Rails. A height/length of None means "automatic": up to the screw arm / between the clamps / full length.
+    back_rail: bool = True
+    front_rail: bool = True
+    back_rail_height: float | None = Field(None, ge=20, le=300)
+    front_rail_height: float = Field(tray.Params.front_rail_height, ge=20, le=250)
+    back_rail_length: float | None = Field(None, ge=60, le=400)
+    front_rail_length: float | None = Field(None, ge=60, le=400)
 
 
 def _cleanup_old_jobs() -> None:
@@ -68,7 +75,10 @@ def _cleanup_old_jobs() -> None:
 def _build(req: GenerateRequest, job_dir: Path) -> dict:
     p = tray.params_from_options(
         width=req.width, length=req.length, desk=req.desk, tray_height=req.tray_height,
-        overhang=req.overhang, bed=f"{req.bed_x:g}x{req.bed_y:g}", no_thread=not req.thread)
+        overhang=req.overhang, bed=f"{req.bed_x:g}x{req.bed_y:g}", no_thread=not req.thread,
+        back_rail=req.back_rail, front_rail=req.front_rail,
+        back_rail_height=req.back_rail_height, front_rail_height=req.front_rail_height,
+        back_rail_length=req.back_rail_length, front_rail_length=req.front_rail_length)
     return tray.generate(p, job_dir, tray.part_tags(p), step=req.step, assembly=True)
 
 

@@ -10,7 +10,28 @@ test("defaults match tray.py", () => {
   assert.deepEqual(r.params, {
     width: 152.4, length: 225, desk: 25.4, tray_height: 124.2, overhang: 0,
     bed_x: 190, bed_y: 230, thread: true, step: false,
+    back_rail: true, front_rail: true, front_rail_height: 60,
+    back_rail_height: null, back_rail_length: null, front_rail_length: null,
   });
+});
+
+test("rail options: blank means automatic, bounds and flags are checked", () => {
+  const ok = parse("back_rail_height=&front_rail_length=150&front_rail_height=45&back_rail=0");
+  assert.ok(ok.ok);
+  assert.equal(ok.params.back_rail_height, null);
+  assert.equal(ok.params.front_rail_length, 150);
+  assert.equal(ok.params.front_rail_height, 45);
+  assert.equal(ok.params.back_rail, false);
+  const bad = parse("back_rail_height=5&front_rail_length=9999&front_rail=maybe");
+  assert.ok(!bad.ok);
+  assert.equal(bad.errors.length, 3);
+});
+
+test("rails change the cache key", async () => {
+  const a = parse(""); const b = parse("front_rail=0"); const c = parse("back_rail_height=100");
+  assert.ok(a.ok && b.ok && c.ok);
+  const keys = new Set([await cacheKey(a.params), await cacheKey(b.params), await cacheKey(c.params)]);
+  assert.equal(keys.size, 3);
 });
 
 test("rejects out-of-range, non-numeric and bad booleans", () => {

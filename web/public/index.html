@@ -69,6 +69,26 @@
         <small id="h-height">Space for a power strip, above the plate.</small>
       </div>
 
+      <div class="spec-head spaced">
+        <h2 class="label">Rails</h2>
+      </div>
+      <div class="field">
+        <label class="check"><input id="back_rail" name="back_rail" type="checkbox"> Back rail</label>
+        <span class="control">
+          <input id="back_rail_height" name="back_rail_height" type="number" min="20" max="300" step="any" inputmode="decimal" placeholder="auto" aria-label="Back rail height" aria-describedby="h-back-rail">
+          <span class="unit" data-unit>mm</span>
+        </span>
+        <small id="h-back-rail">Stands on the back edge. Leave the height blank to reach the underside of the screw arm.</small>
+      </div>
+      <div class="field">
+        <label class="check"><input id="front_rail" name="front_rail" type="checkbox"> Front rail</label>
+        <span class="control">
+          <input id="front_rail_height" name="front_rail_height" type="number" min="20" max="250" step="any" inputmode="decimal" required aria-label="Front rail height" aria-describedby="h-front-rail">
+          <span class="unit" data-unit>mm</span>
+        </span>
+        <small id="h-front-rail">Stands on the front edge. The original is 60&nbsp;mm tall.</small>
+      </div>
+
       <details class="more">
         <summary>Printer &amp; options</summary>
         <div class="field">
@@ -78,6 +98,22 @@
             <span class="unit" data-unit>mm</span>
           </span>
           <small id="h-overhang">How far the plate sticks out past the arm tip.</small>
+        </div>
+        <div class="field">
+          <label for="back_rail_length">Back rail length</label>
+          <span class="control">
+            <input id="back_rail_length" name="back_rail_length" type="number" min="60" max="400" step="any" inputmode="decimal" placeholder="auto" aria-describedby="h-back-len">
+            <span class="unit" data-unit>mm</span>
+          </span>
+          <small id="h-back-len">Blank: from clamp to clamp.</small>
+        </div>
+        <div class="field">
+          <label for="front_rail_length">Front rail length</label>
+          <span class="control">
+            <input id="front_rail_length" name="front_rail_length" type="number" min="60" max="400" step="any" inputmode="decimal" placeholder="auto" aria-describedby="h-front-len">
+            <span class="unit" data-unit>mm</span>
+          </span>
+          <small id="h-front-len">Blank: the full tray length.</small>
         </div>
         <div class="field">
           <label for="bed_x">Print bed</label>
@@ -107,6 +143,8 @@
           <button role="tab" type="button" data-kind="assembly" aria-selected="true">Assembled</button>
           <button role="tab" type="button" data-kind="clamp" aria-selected="false" tabindex="-1">Clamp</button>
           <button role="tab" type="button" data-kind="base" aria-selected="false" tabindex="-1">Tray plate</button>
+          <button role="tab" type="button" data-kind="rail_back" aria-selected="false" tabindex="-1" hidden>Back rail</button>
+          <button role="tab" type="button" data-kind="rail_front" aria-selected="false" tabindex="-1" hidden>Front rail</button>
         </div>
       </div>
 
@@ -131,9 +169,9 @@
         <ul class="warnings" id="warnings"></ul>
         <h2 class="label">Download</h2>
         <ul class="downloads" id="downloads"></ul>
-        <p class="note">Two clamps, one tray plate and two screws. The screw is the unchanged <code>Screw.stl</code> from the
+        <p class="note">Two clamps, one tray plate, the rails you chose and two screws. The screw is the unchanged <code>Screw.stl</code> from the
           <a href="https://www.printables.com/model/511696-computer-cable-tray-modular/files" target="_blank" rel="noopener">original model</a>.
-          Both generated parts print flat, as exported, with no supports.</p>
+          Everything generated here prints flat, as exported, with no supports. A rail's keys drop through the plate into its edge sockets.</p>
       </div>
     </section>
   </main>

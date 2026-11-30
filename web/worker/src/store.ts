@@ -2,7 +2,7 @@ import type { Params } from "./params.ts";
 
 export interface FileInfo {
   name: string;
-  kind: "clamp" | "base" | "assembly";
+  kind: "clamp" | "base" | "rail_back" | "rail_front" | "assembly";
   format: "stl" | "step";
   size: number;
   url: string;
@@ -26,7 +26,11 @@ export async function getReport(bucket: R2Bucket, key: string): Promise<StoredRe
 }
 
 export function describeFile(key: string, name: string, size: number): FileInfo {
-  const kind = name.startsWith("assembly_") ? "assembly" : name.startsWith("clamp_") ? "clamp" : "base";
+  const kind: FileInfo["kind"] = name.startsWith("assembly_") ? "assembly"
+    : name.startsWith("clamp_") ? "clamp"
+    : name.startsWith("rail_back_") ? "rail_back"
+    : name.startsWith("rail_front_") ? "rail_front"
+    : "base";
   return {
     name, kind, size,
     format: name.endsWith(".step") ? "step" : "stl",
