@@ -5,6 +5,10 @@
   "account_id": "3f1bfcc29f2bdd0531801197a0abac54",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-30",
+
+  // Production hostname. Wrangler creates the DNS record and certificate on deploy.
+  "routes": [{ "pattern": "under-desk-tray.anisolelabs.com", "custom_domain": true }],
+  "workers_dev": false,
   "observability": { "enabled": true },
 
   "assets": {

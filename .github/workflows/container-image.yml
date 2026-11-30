@@ -1,0 +1,111 @@
+# Builds the generator container (web/container/Dockerfile) on a GitHub runner and
+# publishes it to GHCR, so nobody has to build a 1.2 GB amd64 image on a laptop.
+#
+#   - pull requests: build only (checks that the image still builds), nothing is pushed
+#   - pushes to main: push ghcr.io/<owner>/under-desk-tray-gen:<sha> and :latest
+#   - optional second job: copy that image into Cloudflare's registry, which is the only
+#     place Cloudflare Containers can pull from (it cannot pull from ghcr.io directly).
+#     Enable it by setting the repository variable PUSH_TO_CLOUDFLARE=true.
+name: container-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tray.py
+      - requirements.txt
+      - web/container/**
+      - .github/workflows/container-image.yml
+  pull_request:
+    paths:
+      - tray.py
+      - requirements.txt
+      - web/container/**
+      - .github/workflows/container-image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: container-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/under-desk-tray-gen
+  CF_IMAGE: underdesk-tray-traygen
+
+jobs:
+  ghcr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.vars.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: vars
+        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.tag }}
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/container/Dockerfile
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false   # plain single-manifest image; attestation manifests confuse some registries
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  cloudflare:
+    # GHCR -> Cloudflare registry. Needs the secret CLOUDFLARE_API_TOKEN (Containers: edit)
+    # and the repository variables CLOUDFLARE_ACCOUNT_ID and PUSH_TO_CLOUDFLARE=true.
+    needs: ghcr
+    if: github.event_name != 'pull_request' && vars.PUSH_TO_CLOUDFLARE == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Retag and push to the Cloudflare registry
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ needs.ghcr.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE:$TAG"
+          for t in "$TAG" latest; do
+            docker tag "$IMAGE:$TAG" "$CF_IMAGE:$t"
+            npx --yes wrangler@4.169.1 containers push "$CF_IMAGE:$t"
+          done
+          echo "Pushed registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/$CF_IMAGE:$TAG (and :latest)" >> "$GITHUB_STEP_SUMMARY"
