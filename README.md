@@ -17,11 +17,21 @@ desk **up to 1 in (25.4 mm) thick**, sized to fit a **190 x 230 mm** print area.
 |---|---|---|
 | Clamp | 2 | `clamp_*.stl` |
 | Tray plate | 1 | `base_*.stl` |
+| Back rail | 1 (optional) | `rail_back_*.stl` |
+| Front rail | 1 (optional) | `rail_front_*.stl` |
 | Screw (knob) | 2 | `Screw.stl` from the [original model](https://www.printables.com/model/511696-computer-cable-tray-modular/files) (the thread is unchanged) |
 
-Both generated parts print flat, as exported, with no supports needed. The
+Everything generated prints flat, as exported, with no supports needed. The
 tray plate slides sideways into the two clamps, and its dovetail lugs lock it
 onto the clamp arms.
+
+The two rails are flat truss panels like the original's `Rail.stl`. Each one
+stands on a long edge of the tray plate, and its dovetail keys drop through the
+plate into the edge sockets (3 keys on the default tray, at the slot columns).
+The **back rail** is as tall as the gap under the screw arm, so it closes off the
+whole back of the tray, and it runs between the two clamps. The **front rail**
+keeps the original's 60 mm height and runs the full tray length. Leave either
+one out with `--no-back-rail` / `--no-front-rail`.
 
 ## Generating STLs
 
@@ -75,6 +85,9 @@ python tray.py --desk 19                    # for a 19 mm (3/4 in) desk
 python tray.py --bed 250x250                # check against your printer's bed
 python tray.py --step                       # also export STEP files for other CAD tools
 python tray.py --original                   # the original model's dimensions
+python tray.py --back-rail-height 80        # a lower back rail (default: up to the screw arm)
+python tray.py --front-rail-height 40 --front-rail-length 150
+python tray.py --no-front-rail              # back rail only
 ```
 
 ### All options
@@ -88,12 +101,18 @@ python tray.py --original                   # the original model's dimensions
 | `--overhang` | 0 | How far the tray sticks out past the arm tip (the original used 24.2 mm). |
 | `--bed` | 190x230 | Usable print area in mm, used for the fit check. |
 | `--no-thread` | off | Plain 16 mm hole instead of a printed thread. |
+| `--back-rail-height` | up to the screw arm | Height of the back rail above the plate. The default is the tray height minus the plate and a 1 mm gap. |
+| `--front-rail-height` | 60 mm | Height of the front rail above the plate (the original's). |
+| `--back-rail-length` | between the clamps | Back rail length, centred on the tray. |
+| `--front-rail-length` | the tray length | Front rail length, centred on the tray. A shorter rail uses only the keys that fit. |
+| `--no-back-rail` / `--no-front-rail` | off | Leave a rail out. |
 | `--step` | off | Also write STEP files. |
 | `--assembly` | off | Also write an assembled preview STL (not for printing). |
 | `--out` | `out/` | Output folder. |
 
-Finer settings (fit clearances, slot pattern, arm taper, thread size) are in
-the `Params` class at the top of `tray.py`.
+Finer settings (fit clearances, slot pattern, arm taper, thread size, and the rails'
+truss: thickness, chord and strut widths, hole size, key clearance) are in the
+`Params` class at the top of `tray.py`.
 
 ## Web generator
 
@@ -157,9 +176,13 @@ If you change the geometry in `tray.py`, bump `CAD_VERSION` in `web/worker/src/p
 - **Fit tuning:** the clearances match the original model. If your printer
   makes the dovetails too tight or too loose, change `lug_side_clearance` or
   `lug_slant_clearance` in `Params`. Print one clamp first to test.
-- **Side rails:** the tray plate keeps the original's dovetail sockets on
-  both long edges. The original model's rails are 234 mm long, so they only
-  fit a tray generated with `--length 233.98`.
+- **Rails:** the plate keeps the original's dovetail sockets on both long
+  edges, and the rails' keys are generated at the slot columns, so they fit a
+  tray of any length. A rail is 4.4 mm thick, and its printed height is its body
+  height + 6 mm of keys, so a tall back rail needs a tall bed (123 mm with the
+  defaults). The script warns when a back rail is taller than the gap under the
+  screw arm, or when a very narrow tray puts the front rail in the arm's way.
+  Rails need the edge sockets (`edge_dovetails`) to be on.
 
 ## License
 
