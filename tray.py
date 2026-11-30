@@ -370,6 +370,77 @@ def bed_fit(part, p: Params):
     return False, False
 
 
+def params_from_options(*, width=None, width_in=None, length=None, desk=None, desk_gap=None,
+                        tray_height=None, overhang=None, bed=None, no_thread=False,
+                        original=False) -> Params:
+    """Build Params from CLI-style options (mm). Shared by the CLI and the web service."""
+    p = ORIGINAL if original else Params()
+    if width_in: p = replace(p, tray_width=width_in * INCH)
+    if width: p = replace(p, tray_width=width)
+    if length: p = replace(p, tray_length=length)
+    if desk: p = replace(p, desk_gap=desk + DESK_CLEARANCE)
+    if desk_gap: p = replace(p, desk_gap=desk_gap)
+    if overhang is not None: p = replace(p, arm_overhang=overhang)
+    if tray_height: p = replace(p, tray_height=tray_height)
+    if no_thread: p = replace(p, screw_thread=False)
+    if bed:
+        bx, by = (float(v) for v in bed.lower().split("x"))
+        p = replace(p, bed_x=bx, bed_y=by)
+    return p
+
+
+def part_tags(p: Params, original: bool = False) -> dict:
+    """File-name tags for each part."""
+    if original:
+        return {"clamp": "original", "base": "original"}
+    return {"clamp": f"w{p.tray_width:g}_desk{p.desk_gap - DESK_CLEARANCE:g}",
+            "base": f"w{p.tray_width:g}_l{p.tray_length:g}"}
+
+
+def generate(p: Params, out: Path, tags: dict, step: bool = False, assembly: bool = False,
+             assembly_tolerance: float = 0.05) -> dict:
+    """Build both parts, write STL (and optionally STEP / assembly) into `out`.
+
+    Returns a JSON-friendly report:
+      {"parts": [{"part", "file", "files", "size": [x, y, z], "volume_cm3", "fits_bed"}],
+       "warnings": [...], "assembly": "<file>" | None}
+    """
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    clamp = make_clamp(p)
+    base = make_base(p)
+    report: dict = {"parts": [], "warnings": [], "assembly": None}
+    all_fit = True
+    for name, part in (("clamp", clamp), ("base", base)):
+        fits, rot = bed_fit(part, p)
+        all_fit &= fits
+        if rot:  # lay the long side along the bed's longer axis so it drops straight onto the bed
+            part = Rot(Z=90) * part
+        f = out / f"{name}_{tags[name]}.stl"
+        export_stl(part, str(f), tolerance=0.01, angular_tolerance=0.1)
+        files = [f.name]
+        if step:
+            export_step(part, str(f.with_suffix(".step")))
+            files.append(f.with_suffix(".step").name)
+        bb = part.bounding_box().size
+        report["parts"].append({
+            "part": name, "file": f.name, "files": files,
+            "size": [bb.X, bb.Y, bb.Z], "volume_cm3": part.volume / 1000, "fits_bed": fits,
+        })
+    if not all_fit:
+        report["warnings"].append(
+            f"a part is larger than the bed minus {p.bed_margin:g} mm margin. "
+            "Reduce --width / --length / --desk / --tray-height, or pass --bed.")
+
+    if assembly:
+        z2 = p.tray_length - p.clamp_thickness
+        asm = clamp + Pos(0, 0, z2) * clamp + base_in_clamp_frame(base, p)
+        f = out / f"assembly_{tags['base']}.stl"
+        export_stl(asm, str(f), tolerance=assembly_tolerance, angular_tolerance=0.2)
+        report["assembly"] = f.name
+    return report
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--width", type=float, help="tray width in mm (default 152.4 = 6 in)")
@@ -387,55 +458,23 @@ def main():
     ap.add_argument("--assembly", action="store_true", help="also export an assembled preview STL")
     a = ap.parse_args()
 
-    p = ORIGINAL if a.original else Params()
-    if a.width_in: p = replace(p, tray_width=a.width_in * INCH)
-    if a.width: p = replace(p, tray_width=a.width)
-    if a.length: p = replace(p, tray_length=a.length)
-    if a.desk: p = replace(p, desk_gap=a.desk + DESK_CLEARANCE)
-    if a.desk_gap: p = replace(p, desk_gap=a.desk_gap)
-    if a.overhang is not None: p = replace(p, arm_overhang=a.overhang)
-    if a.tray_height: p = replace(p, tray_height=a.tray_height)
-    if a.no_thread: p = replace(p, screw_thread=False)
-    if a.bed:
-        bx, by = (float(v) for v in a.bed.lower().split("x"))
-        p = replace(p, bed_x=bx, bed_y=by)
+    p = params_from_options(width=a.width, width_in=a.width_in, length=a.length, desk=a.desk,
+                            desk_gap=a.desk_gap, tray_height=a.tray_height, overhang=a.overhang,
+                            bed=a.bed, no_thread=a.no_thread, original=a.original)
     if a.desk and a.desk_gap and a.desk_gap - a.desk > SCREW_REACH:
         print(f"WARNING: the screw only reaches {SCREW_REACH:g} mm into the desk opening; "
               f"a {a.desk:g} mm desk in a {a.desk_gap:g} mm opening won't clamp.")
 
     out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
-    if a.original:
-        tags = {"clamp": "original", "base": "original"}
-    else:
-        tags = {"clamp": f"w{p.tray_width:g}_desk{p.desk_gap - DESK_CLEARANCE:g}",
-                "base": f"w{p.tray_width:g}_l{p.tray_length:g}"}
     print(f"tray {p.tray_width:.1f} x {p.tray_length:.1f} mm, desk opening {p.desk_gap:.1f} mm, "
           f"bed {p.bed_x:g}x{p.bed_y:g} -> {out}/")
-
-    clamp = make_clamp(p)
-    base = make_base(p)
-    all_fit = True
-    for name, part in (("clamp", clamp), ("base", base)):
-        fits, rot = bed_fit(part, p)
-        all_fit &= fits
-        if rot:  # lay the long side along the bed's longer axis so it drops straight onto the bed
-            part = Rot(Z=90) * part
-        f = out / f"{name}_{tags[name]}.stl"
-        export_stl(part, str(f), tolerance=0.01, angular_tolerance=0.1)
-        if a.step:
-            export_step(part, str(f.with_suffix(".step")))
-        bb = part.bounding_box().size
-        print(f"  {f.name}: {bb.X:.1f} x {bb.Y:.1f} x {bb.Z:.1f} mm, {part.volume / 1000:.1f} cm3, "
-              f"{'fits bed' if fits else 'DOES NOT FIT BED'}")
-    if not all_fit:
-        print(f"WARNING: a part is larger than the bed minus {p.bed_margin:g} mm margin. "
-              "Reduce --width / --length / --desk / --tray-height, or pass --bed.")
-
-    if a.assembly:
-        z2 = p.tray_length - p.clamp_thickness
-        asm = clamp + Pos(0, 0, z2) * clamp + base_in_clamp_frame(base, p)
-        export_stl(asm, str(out / f"assembly_{tags['base']}.stl"), tolerance=0.05, angular_tolerance=0.2)
+    report = generate(p, out, part_tags(p, a.original), step=a.step, assembly=a.assembly)
+    for part in report["parts"]:
+        x, y, z = part["size"]
+        print(f"  {part['file']}: {x:.1f} x {y:.1f} x {z:.1f} mm, {part['volume_cm3']:.1f} cm3, "
+              f"{'fits bed' if part['fits_bed'] else 'DOES NOT FIT BED'}")
+    for w in report["warnings"]:
+        print(f"WARNING: {w}")
 
 
 if __name__ == "__main__":
