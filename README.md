@@ -95,6 +95,48 @@ python tray.py --original                   # the original model's dimensions
 Finer settings (fit clearances, slot pattern, arm taper, thread size) are in
 the `Params` class at the top of `tray.py`.
 
+## Web generator
+
+[`web/`](web/) is a small website that runs the same generator on Cloudflare: pick the sizes,
+preview the parts in 3D, and download the STL (or STEP) files.
+
+```
+browser -> Worker -> static page + /api/*
+                      |- R2 cache (a size generated before is served instantly and costs nothing)
+                      |- daily cap + per-IP limit (Durable Object / rate-limit binding)
+                      '- Container: web/container (FastAPI + build123d, imports tray.py)
+```
+
+- `web/container/`: the Python service (`POST /generate`) and its Dockerfile.
+- `web/worker/`: the Worker (`src/index.ts`), the daily-cap Durable Object (`src/limit.ts`), the R2 helpers (`src/store.ts`) and `wrangler.jsonc`.
+- `web/public/`: the page (plain HTML/CSS/JS, self-hosted fonts, Three.js from a CDN, no build step). The page is in millimetres; `/imperial` serves the same page in inches.
+
+**Run it locally** (needs Docker running):
+
+```bash
+cd web/worker
+npm install
+npx wrangler dev          # builds the container image, simulates R2 + Durable Objects
+```
+
+**Cost controls.** Cloudflare has no hard spend cap, so the Worker enforces its own:
+
+- `DAILY_GENERATION_LIMIT` in `web/worker/wrangler.jsonc` (default 50) is the most real builds per UTC day, across all visitors. At the limit the API answers `429`; sizes already in R2 keep working.
+- A soft per-IP limit of 5 builds per minute.
+- The container runs a single instance and sleeps 2 minutes after its last build.
+- Also set a billing notification in the Cloudflare dashboard.
+
+**Deploy** (needs the Workers Paid plan, and R2 enabled on the account):
+
+```bash
+cd web/worker
+npx wrangler r2 bucket create underdesk-tray-cache
+npx wrangler r2 bucket lifecycle add underdesk-tray-cache expire-30d --expire-days 30
+npx wrangler deploy
+```
+
+If you change the geometry in `tray.py`, bump `CAD_VERSION` in `web/worker/src/params.ts` so old cached files are not served.
+
 ## Sizing notes
 
 - **Maximum width:** the clamp prints flat, and its long side is the tray width

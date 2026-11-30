@@ -8,3 +8,14 @@ base-models/
 
 # OS
 .DS_Store
+
+# Web generator
+node_modules/
+.wrangler/
+web/worker/worker-configuration.d.ts
+
+# Claude
+.claude/
+
+# Impeccable design-hook cache
+.impeccable/hook.cache.json
