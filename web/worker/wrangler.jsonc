@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "underdesk-tray",
+  // Pinned so a deploy can never land on another Cloudflare account.
+  "account_id": "3f1bfcc29f2bdd0531801197a0abac54",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "observability": { "enabled": true },
+
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/imperial", "/imperial/"]
+  },
+
+  // Generation runs tray.py in a Python container (see ../container).
+  // max_instances 1 hard-bounds container spend; the Worker queues builds behind it.
+  "containers": [
+    {
+      "class_name": "TrayGen",
+      "image": "../container/Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-2",
+      "max_instances": 1
+    }
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "GEN", "class_name": "TrayGen" },
+      { "name": "LIMIT", "class_name": "DailyLimit" }
+    ]
+  },
+  "exports": {
+    "TrayGen": { "type": "durable-object", "storage": "sqlite" },
+    "DailyLimit": { "type": "durable-object", "storage": "sqlite" }
+  },
+
+  "r2_buckets": [{ "binding": "TRAY_CACHE", "bucket_name": "underdesk-tray-cache" }],
+
+  // Soft per-IP limit (approximate, per location). The hard cap is DAILY_GENERATION_LIMIT.
+  "ratelimits": [
+    { "name": "IP_LIMITER", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }
+  ],
+
+  "vars": {
+    // Max real builds per UTC day, across all visitors. Cached results don't count.
+    "DAILY_GENERATION_LIMIT": "50"
+  }
+}
