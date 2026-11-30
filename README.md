@@ -29,9 +29,14 @@ The two rails are flat truss panels like the original's `Rail.stl`. Each one
 stands on a long edge of the tray plate, and its dovetail keys drop through the
 plate into the edge sockets (3 keys on the default tray, at the slot columns).
 The **back rail** is as tall as the gap under the screw arm, so it closes off the
-whole back of the tray, and it runs between the two clamps. The **front rail**
-keeps the original's 60 mm height and runs the full tray length. Leave either
-one out with `--no-back-rail` / `--no-front-rail`.
+whole back of the tray. It runs the full plate length: a clamp sits across the
+joint between two plates (a lug is half a clamp thick), so each plate's back rail
+reaches into its half of the clamp and leans on the clamp's spine face, which stops
+it tipping backward. Its top corners are notched to clear the clamp's rounded
+corner. Because every rail stops 0.25 mm short of the plate end, the rails of
+plates stacked side by side never touch. The **front rail** keeps the original's
+60 mm height and also runs the full plate length. Leave either one out with
+`--no-back-rail` / `--no-front-rail`.
 
 ## Generating STLs
 
@@ -95,7 +100,7 @@ python tray.py --no-front-rail              # back rail only
 | Option | Default | What it does |
 |---|---|---|
 | `--width` / `--width-in` | 152.4 mm (6 in) | How far the tray reaches out from the desk edge. The clamp arm grows with it. |
-| `--length` | 225 mm | Tray length along the desk edge (the distance between the two clamps). |
+| `--length` | 225 mm | Tray length along the desk edge (clamp centre to clamp centre; a clamp sits across the joint between two plates). |
 | `--desk` | 25.4 mm | Your desk thickness. Sets the clamp opening to desk + 5 mm. |
 | `--tray-height` | 124.2 mm | Clear space above the tray, under the clamp's desk jaw. |
 | `--overhang` | 0 | How far the tray sticks out past the arm tip (the original used 24.2 mm). |
@@ -103,8 +108,8 @@ python tray.py --no-front-rail              # back rail only
 | `--no-thread` | off | Plain 16 mm hole instead of a printed thread. |
 | `--back-rail-height` | up to the screw arm | Height of the back rail above the plate. The default is the tray height minus the plate and a 1 mm gap. |
 | `--front-rail-height` | 60 mm | Height of the front rail above the plate (the original's). |
-| `--back-rail-length` | between the clamps | Back rail length, centred on the tray. |
-| `--front-rail-length` | the tray length | Front rail length, centred on the tray. A shorter rail uses only the keys that fit. |
+| `--back-rail-length` | the tray length | Back rail length, centred on the tray. Shorter than the tray and it no longer reaches the clamps to lean on (the script warns). |
+| `--front-rail-length` | the tray length | Front rail length, centred on the tray. A shorter rail uses only the keys that fit. Both rails default to 0.25 mm less than the tray length at each end. |
 | `--no-back-rail` / `--no-front-rail` | off | Leave a rail out. |
 | `--step` | off | Also write STEP files. |
 | `--assembly` | off | Also write an assembled preview STL (not for printing). |

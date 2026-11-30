@@ -2,7 +2,7 @@
 // Bounds mirror web/container/app.py (the container validates again).
 
 /** Bump whenever tray.py's geometry changes so stale cached files are never served. */
-export const CAD_VERSION = "2";   // 2: rails
+export const CAD_VERSION = "3";   // 2: rails, 3: back rail runs the full plate length and leans on the clamps
 
 export interface Params {
   width: number;

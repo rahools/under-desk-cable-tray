@@ -82,6 +82,7 @@ class Params:
     arm_full_depth_frac: float = 0.4978  # fraction of arm length kept at full depth before tapering
     jaw_length: float = 68.26          # middle (lower desk) jaw length
     jaw_thickness: float = 15.0
+    jaw_corner_round: float = 6.0      # rounded corner where the spine meets the underside of the screw arm
     jaw_tip_round: float = 6.0
     top_arm_length: float = 76.6
     top_arm_thickness: float = 25.4
@@ -142,7 +143,8 @@ class Params:
     rail_key_clearance: float = 0.2    # per side, key vs. the plate's dovetail socket
     rail_key_chamfer: float = 0.6
     rail_top_gap: float = 1.0          # back rail stops this far below the screw arm
-    rail_clamp_gap: float = 0.5        # back rail stops this far short of each clamp
+    rail_end_gap: float = 0.25         # each rail stops this far short of the plate end, so rails of neighbouring plates never touch
+    rail_notch_margin: float = 0.5     # extra clearance when notching the back rail around the clamp's rounded corner
 
     @property
     def arm_length(self) -> float:
@@ -201,7 +203,7 @@ def clamp_profile(p: Params) -> Face:
     face = _fillet2d(face, [
         ((s, -p.arm_root_depth), 4.0), ((s, Tt), 4.0),
         ((xb, -p.arm_root_depth), 2.0), ((L, -p.arm_tip_depth), 3.0),
-        ((0, 0), 4.0), ((0, H), 6.0),
+        ((0, 0), 4.0), ((0, H), p.jaw_corner_round),
     ])
 
     # dovetail notches for the base lugs
@@ -373,12 +375,28 @@ def rail_span(p: Params, which: str):
     L = p.tray_length
     length = p.back_rail_length if which == "back" else p.front_rail_length
     if length is None:
-        if which == "back":    # between the clamps: the clamps' rounded corners would be in the way
-            gap = p.clamp_thickness + p.rail_clamp_gap
-            return gap, L - gap
-        return 0.0, L
+        return p.rail_end_gap, L - p.rail_end_gap
     x0 = (L - length) / 2
     return x0, x0 + length
+
+
+def clamp_half(p: Params) -> float:
+    """How far a clamp reaches into a plate. Clamps sit across the joint between two plates (a lug is
+    about half a clamp thick), so each plate owns the half of the clamp next to its end."""
+    return p.clamp_thickness / 2
+
+
+def back_rail_notches(p: Params):
+    """(left width, right width, depth) of the top corners cut out of the back rail where it meets a
+    clamp, so it clears the rounded corner under the screw arm. Widths are measured along the rail."""
+    x0, x1 = rail_span(p, "back")
+    zone = clamp_half(p)
+    top = p.plate_thickness + rail_body_height(p, "back")           # rail top, above the support arm
+    depth = top - (p.tray_height - p.jaw_corner_round - p.rail_notch_margin)
+    if depth <= 0:
+        return 0.0, 0.0, 0.0
+    m = 0.3                                                         # print tolerance on the clamp's mid-plane
+    return max(0.0, zone - x0 + m), max(0.0, x1 - (p.tray_length - zone) + m), depth
 
 
 def rail_body_height(p: Params, which: str) -> float:
@@ -452,6 +470,12 @@ def make_rail(p: Params, which: str):
     face = _fillet2d(outline, [((0, 0), R), ((length, 0), R)]) if R > 0.5 else outline
     for hole in rail_holes(p, length, h):
         face = face - hole
+    if which == "back":
+        wl, wr, depth = back_rail_notches(p)
+        for x_a, x_b in ((-1.0, wl), (length - wr, length + 1.0)):
+            if x_b - x_a > 1.5:
+                notch = Face(Wire(Polyline((x_a, -1), (x_b, -1), (x_b, depth), (x_a, depth), close=True).edges()))
+                face = face - notch
     rail = extrude(face, t)
 
     # Dovetail keys. The socket is 9 mm wide at the plate edge and opens 0.6 mm per side per mm of depth;
@@ -493,9 +517,9 @@ def rail_warnings(p: Params) -> list[str]:
         x0, x1 = rail_span(p, "back")
         if h > clear - 0.2:
             out.append(f"the back rail ({h:g} mm) is taller than the gap under the screw arm ({clear:g} mm); it would hit the arm.")
-        elif h > clear - 6.5 and (x0 < p.clamp_thickness or x1 > p.tray_length - p.clamp_thickness):
-            out.append("the back rail reaches the clamps and is tall enough to touch their rounded corner; "
-                       "shorten it or lower it by about 6 mm.")
+        elif x0 >= clamp_half(p) and x1 <= p.tray_length - clamp_half(p):
+            out.append("the back rail stops short of both clamps, so nothing stops it tipping backward; "
+                       "make it longer so its ends reach the clamps.")
     if p.front_rail:
         h = rail_body_height(p, "front")
         reach = max(p.jaw_length, p.top_arm_length)      # how far the screw arm and the top arm reach out from the spine
@@ -623,8 +647,8 @@ def generate(p: Params, out: Path, tags: dict, step: bool = False, assembly: boo
             "Reduce --width / --length / --desk / --tray-height, or pass --bed.")
 
     if assembly:
-        z2 = p.tray_length - p.clamp_thickness
-        asm = clamp + Pos(0, 0, z2) * clamp + base_in_clamp_frame(base, p)
+        ct = p.clamp_thickness
+        asm = Pos(0, 0, -ct / 2) * clamp + Pos(0, 0, p.tray_length - ct / 2) * clamp + base_in_clamp_frame(base, p)
         for name, rail in rails.items():
             asm = asm + base_in_clamp_frame(rail_in_base_frame(rail, p, name.split("_")[1]), p)
         f = out / f"assembly_{tags['base']}.stl"
