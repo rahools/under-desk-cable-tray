@@ -135,6 +135,13 @@ npx wrangler r2 bucket lifecycle add underdesk-tray-cache expire-30d --expire-da
 npx wrangler deploy
 ```
 
+**Container image.** The generator image is built by GitHub Actions
+([`container-image.yml`](.github/workflows/container-image.yml)), not on your laptop. Pushes to `main`
+publish `ghcr.io/<owner>/under-desk-tray-gen:<sha>` and `:latest`; pull requests only check that it builds.
+Cloudflare Containers cannot pull from GHCR, so an optional second job copies the image into Cloudflare's
+registry. To enable it, add the secret `CLOUDFLARE_API_TOKEN` (permission: Containers edit), the variable
+`CLOUDFLARE_ACCOUNT_ID`, and the variable `PUSH_TO_CLOUDFLARE=true`.
+
 If you change the geometry in `tray.py`, bump `CAD_VERSION` in `web/worker/src/params.ts` so old cached files are not served.
 
 ## Sizing notes
