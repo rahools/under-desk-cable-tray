@@ -1,0 +1,9 @@
+.git
+.venv
+.claude
+out
+base-models
+__pycache__
+*.pyc
+web/worker/node_modules
+web/worker/.wrangler
